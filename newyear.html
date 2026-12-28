@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>С Новым годом!</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#07050a;overflow:hidden}
+body{display:flex;flex-direction:column;font-family:Georgia,serif}
+#top{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#moon{position:absolute;left:7%;top:6%;width:29vmin;height:29vmin;border-radius:50%;background:radial-gradient(circle at 35% 60%,#bbb 0 8%,transparent 20%),radial-gradient(circle at 65% 35%,#c4c4c8 0 10%,transparent 24%),#f1f1f4;box-shadow:0 0 30px 8px #ffffff55;animation:in 2s both}
+#text{position:absolute;left:0;right:0;bottom:3%;text-align:center;color:#ff1f3d;font-size:clamp(26px,8.5vmin,52px);font-weight:bold;line-height:1.25;text-shadow:0 0 6px #000,0 0 18px #000,0 0 26px #ff1f3d88;opacity:0;transform:scale(.6);transition:opacity 1s,transform 1s}
+#text.show{opacity:1;transform:none}
+#code{height:22%;overflow:hidden;font:10px/14px ui-monospace,monospace;color:#cbb9a5;white-space:pre;padding:4px 8px calc(4px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:flex-end}
+@keyframes in{from{opacity:0}}
+button{position:absolute;top:10px;right:10px;padding:10px 16px;border:0;border-radius:20px;background:#c4122f;color:#fff;font:14px sans-serif}
+</style>
+</head>
+<body>
+<div id="top"><div id="moon"></div><canvas id="c"></canvas><div id="text">С Новым годом!<br>Ширинмох❤</div></div>
+<div id="code"></div>
+<script>
+const CHAT = 'https://t.me/sheriffvbd';
+const TEXT_AT = 11, CHAT_AT = 19;   // секунды: надпись и переход в чат
+
+const P = [], C = [], S = [];
+const TAU = Math.PI*2, R = Math.random;
+function add(p, col, start, size = 1, fall = 0){
+  P.push(...p); C.push(col[0]/255, col[1]/255, col[2]/255); S.push(start, size, fall);
+}
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(x => x/l); };
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+
+function rose(center, axis, size, start){
+  const n = norm(axis), a = norm(cross(n, [0,0,1])), b = cross(n, a);
+  const turn = R()*TAU, tone = .85 + R()*.3;
+  for (let i = 0; i < 15; i++){
+    const f = i/14, rad = .1 + .92*f**1.15;
+    for (let x = 0; x <= 16; x++) for (let y = 1; y <= 12; y++){
+      const u = x/8 - 1, v = y/12;
+      const lip = Math.max(0, (v-.68)/.32)**2;
+      const r = rad*Math.sin(v*Math.PI/2)**.6 + .24*f*lip;
+      const h = (.78-.42*f)*v**1.45 - .24*f*lip - .13*u*u*v*v*f;
+      const th = turn + i*2.39996 + u*(1.45-.42*f)*Math.sin(Math.PI*(.2+.6*v));
+      const c = Math.cos(th)*r, s = Math.sin(th)*r;
+      const p = [0,1,2].map(k => center[k] + size*(c*a[k] + s*b[k] + h*n[k]));
+      const light = (.38 + .55*v*v) * tone * (1 - .22*u*u);
+      const rim = v > .93 ? 1 : 0;
+      add(p, [255*Math.min(1, light + rim*.25), 8 + rim*70, 18 + rim*75], start + R()*.5);
+    }
+  }
+}
+
+// букет: розы куполом
+const N = 52, DOME = 1.36;
+const dome = (rho, th) => [DOME*rho*Math.cos(th), .12 + .82*(1-rho*rho), DOME*rho*Math.sin(th)];
+for (let i = 0; i < N; i++){
+  const rho = Math.sqrt((i+.5)/N), th = i*2.39996;
+  rose(dome(rho, th), [1.25*rho*Math.cos(th), 1, 1.25*rho*Math.sin(th)], .3, 3 + 3*i/N);
+}
+// листья
+for (let i = 0; i < 26; i++){
+  const th = R()*TAU, rho = .25 + R()*.85, base = dome(rho, th);
+  for (let k = 0; k < 500; k++){
+    const s = R(), u = R()*2-1, w = .15*Math.sin(Math.PI*s)*u;
+    add([base[0] + Math.cos(th)*s*.45 - Math.sin(th)*w, base[1] - .05 + s*.2, base[2] + Math.sin(th)*s*.45 + Math.cos(th)*w],
+        Math.abs(u) < .08 ? [90,160,70] : [24, 80 + s*50, 34], 4 + R());
+  }
+}
+// обёртка с золотым зубчатым краем
+function cone(y0, y1, r0, r1, tip, spikes, phase, count, start){
+  for (let i = 0; i < count; i++){
+    const q = R()*TAU, gold = i % 6 == 0;
+    const saw = 1 - Math.abs(((q*spikes/TAU + phase) % 1)*2 - 1);
+    const t = gold ? (i % 12 == 0 ? .985 : .9) + R()*.015 : R();
+    const y = y0 + (y1 + tip*saw - y0)*t;
+    const r = r0 + (r1-r0)*t**.8*(1 + .03*Math.sin(q*spikes*2)*t);
+    const shade = 18 + 20*(Math.sin(q*27)+1)/2;
+    add([r*Math.cos(q), y, r*Math.sin(q)], gold ? [255, 205+R()*40, 90] : [shade, shade-4, shade+3], start + t*1.2 + R()*.3);
+  }
+}
+cone(-2, .1, .2, 1.62, .55, 15, 0, 30000, 1);
+cone(-2, .14, .2, 1.56, .36, 15, .5, 22000, 1.3);
+cone(-2.6, -2, .55, .2, 0, 15, 0, 5000, 1);
+// бант
+for (let i = 0; i < 14000; i++){
+  const a = R()*TAU, w = R()*.16, side = i % 2 ? 1 : -1, tail = i % 7 < 2;
+  const s = R();
+  const p = tail ? [side*(s*.55 + w*.6), -1.55 - s*.65, 1.15 + s*.1]
+    : [side*(.38 - .38*Math.cos(a)) , -1.55 + Math.sin(a)*(.3 - w) + side*0, 1.15 + w*.3];
+  add(p, w > .14 ? [255,200,90] : [200 + 55*Math.abs(Math.sin(a)), 14, 30], 6.3 + R()*.8, 1.6, 3);
+}
+// звёзды и падающие лепестки
+for (let i = 0; i < 350; i++) add([R()*9-4.5, R()*8-4, -2], [150,150,170], R()*2, .6, 2);
+for (let i = 0; i < 260; i++) add([R()*5-2.5, R()*6, R()*3-1.5], [255, 25, 40], 4 + R()*3, 1.4 + R()*1.4, 1);
+
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl', {premultipliedAlpha:false});
+function shader(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+const pr = gl.createProgram();
+gl.attachShader(pr, shader(gl.VERTEX_SHADER, `
+attribute vec3 p, c, s; uniform float t, px, asp; varying vec3 col;
+void main(){
+  float k = smoothstep(0., 1.6, t - s.x);
+  vec3 q = p; float a = 0.;
+  if (s.z < .5) {
+    a = t*.35 + (1. - k)*5.;
+    q.xz *= 1. + (1. - k)*1.3;
+    q.y += (1. - k)*sin(p.x*3. + p.z*2.)*.25;
+  } else if (s.z < 1.5) {
+    q.y = 3. - mod(p.y + t*(.45 + fract(p.x*7.)*.4), 6.);
+    q.x += sin(t + p.y*3.)*.25;
+  }
+  vec3 r = vec3(q.x*cos(a) - q.z*sin(a), q.y, q.x*sin(a) + q.z*cos(a));
+  if (s.z < .5) r.yz = vec2(r.y*.9 - r.z*.43, r.y*.43 + r.z*.9);
+  float zoom = 1. + .22*smoothstep(7., 8.5, t) - .22*smoothstep(9.5, 11., t);
+  float w = 7. - r.z, f = min(3.6, 3.6*asp)*zoom;
+  gl_Position = vec4(r.x*f/asp, (r.y + .3)*f, -r.z*w*.2, w);
+  gl_PointSize = px*s.y*7./w;
+  col = c;
+  if (k <= 0.) gl_Position = vec4(2., 2., 2., 1.);
+}`));
+gl.attachShader(pr, shader(gl.FRAGMENT_SHADER, `
+precision mediump float; varying vec3 col;
+void main(){ if (length(gl_PointCoord - .5) > .6) discard; gl_FragColor = vec4(col, 1.); }`));
+gl.linkProgram(pr); gl.useProgram(pr);
+[['p',P],['c',C],['s',S]].forEach(([name, data]) => {
+  const buf = gl.createBuffer(), loc = gl.getAttribLocation(pr, name);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+});
+gl.enable(gl.DEPTH_TEST);
+const uni = n => gl.getUniformLocation(pr, n);
+const ut = uni('t'), upx = uni('px'), uasp = uni('asp');
+
+function openChat(){
+  const tg = window.Telegram?.WebApp;
+  if (tg?.initData) tg.openTelegramLink(CHAT);
+  else location.href = CHAT;
+}
+const source = (rose + '\n' + cone).split('\n');
+const code = document.getElementById('code'), text = document.getElementById('text');
+let t0, sent = false;
+function frame(now){
+  t0 ??= now;
+  const t = (now - t0)/1000;
+  const d = Math.min(devicePixelRatio || 1, 2);
+  const w = cv.clientWidth*d|0, h = cv.clientHeight*d|0;
+  if (cv.width != w || cv.height != h){ cv.width = w; cv.height = h; gl.viewport(0,0,w,h); }
+  gl.uniform1f(ut, t); gl.uniform1f(uasp, w/h); gl.uniform1f(upx, Math.min(w,h)/190);
+  gl.drawArrays(gl.POINTS, 0, S.length/3);
+  const line = Math.floor(t*5);
+  code.textContent = source.slice(Math.max(0, line % source.length - 12), line % source.length + 1).join('\n') + '▌';
+  if (t > TEXT_AT) text.className = 'show';
+  if (t > CHAT_AT && !sent){
+    sent = true;
+    const btn = document.createElement('button');
+    btn.textContent = 'Написать мне'; btn.onclick = openChat;
+    document.body.appendChild(btn);
+    openChat();
+  }
+  requestAnimationFrame(frame);
+}
+window.Telegram?.WebApp?.ready();
+window.Telegram?.WebApp?.expand();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
