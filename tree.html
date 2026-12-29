@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ёлка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#07050a;overflow:hidden}
+body{display:flex;flex-direction:column;font-family:Georgia,serif}
+#top{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#top{background:linear-gradient(#070b1d,#1b2745 65%,#0d1220)}
+#forest{position:absolute;left:0;bottom:0;width:100%;height:80%}
+#moon{position:absolute;right:8%;top:5%;width:14vmin;height:14vmin;border-radius:50%;background:#fdf6dc;box-shadow:0 0 30px 12px #fdf6dc55}
+#text{position:absolute;left:0;right:0;bottom:1%;text-align:center;color:#ff1f3d;font-size:clamp(26px,8.5vmin,52px);font-weight:bold;line-height:1.25;text-shadow:0 0 6px #000,0 0 18px #000,0 0 26px #ff1f3d88;opacity:0;transform:scale(.6);transition:opacity 1s,transform 1s}
+#text.show{opacity:1;transform:none}
+#code{height:22%;overflow:hidden;font:10px/14px ui-monospace,monospace;color:#cbb9a5;white-space:pre;padding:4px 8px calc(4px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:flex-end}
+@keyframes in{from{opacity:0}}
+button{position:absolute;top:10px;right:10px;padding:10px 16px;border:0;border-radius:20px;background:#c4122f;color:#fff;font:14px sans-serif}
+</style>
+</head>
+<body>
+<div id="top"><div id="moon"></div><svg id="forest" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><canvas id="c"></canvas><div id="text"></div></div>
+<div id="code"></div>
+<script>
+const CHAT = 'https://t.me/sheriffvbd';
+const TEXT_AT = 18, CHAT_AT = 28;   // секунды: надпись и переход в чат
+
+const P = [], C = [], S = [];
+const TAU = Math.PI*2, R = Math.random;
+function add(p, col, start, size = 1, fall = 0){
+  P.push(...p); C.push(col[0]/255, col[1]/255, col[2]/255); S.push(start, size, fall);
+}
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(x => x/l); };
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+
+const hsv = (c, k) => c.map(x => Math.min(255, x*k));
+// ветки с хвоей: ярус за ярусом
+for (let tier = 0; tier < 24; tier++){
+  const h = tier/23, y = -1.9 + h*3.5, len = 1.55*(1-h)**.85 + .14, count = Math.round(13 - 7*h);
+  for (let b = 0; b < count; b++){
+    const a = TAU*b/count + tier*2.4 + R()*.4, L = len*(.8 + R()*.32), droop = .2 + .2*(1-h);
+    const at = (u, side) => [Math.cos(a)*u*L - Math.sin(a)*side, y - droop*u*L + .17*u**4*L, Math.sin(a)*u*L + Math.cos(a)*side];
+    for (let i = 0; i < 45; i++) add(at(i/50, 0), [82, 55, 34], 1 + h*3, .9);
+    for (let i = 0; i < 560; i++){
+      const u = .12 + .88*Math.sqrt(R()), k = Math.floor(u*9)/9;
+      const side = (i % 3 == 0 ? 0 : (i % 2 ? 1 : -1)) * R()*.24*L*(1.08 - k);
+      const p = at(Math.min(1, u + Math.abs(side)*.5/L), side);
+      p[1] += (R()-.5)*.07;
+      const light = .5 + u*.55 + R()*.3;
+      add(p, hsv(u > .9 ? [62,118,78] : [30,86,54], light), 1 + h*3 + R()*.6, 3.8 + R()*1.8, .25);
+    }
+  }
+}
+for (let i = 0; i < 4000; i++){ const q = R()*TAU, t = R(); add([Math.cos(q)*.11*(1.2-t), -2.15 + t*3.6, Math.sin(q)*.11*(1.2-t)], [95+R()*40,60,35], R()); }
+const radius = y => 1.55*(1 - (y+1.9)/3.5)**.85 + .12;
+// золотая гирлянда и бусы
+for (let i = 0; i < 1500; i++){
+  const u = i/1500, y = -1.75 + u*3.2, a = u*TAU*6, r = radius(y)*.98, sag = .07*Math.abs(Math.sin(a*4));
+  add([Math.cos(a)*r, y - sag, Math.sin(a)*r], [255,205,95], 5 + u*3, .9);
+  if (i % 8 == 0) add([Math.cos(a)*r*1.04, y - sag, Math.sin(a)*r*1.04], [255, 225, 150], 6 + u*3, 5, 4);
+}
+// шары с бликом
+const BALL = [[205,22,42],[232,170,45],[190,20,40],[225,230,238],[232,170,45]];
+for (let i = 0; i < 64; i++){
+  const u = (i + R())/64, y = -1.75 + 3*(1 - Math.sqrt(1-u*.93)), a = i*2.39996, r = radius(y)*(.93 + R()*.1);
+  add([Math.cos(a)*r, y, Math.sin(a)*r], BALL[i % 5], 9 + R()*2.5, 5 + R()*3*(1-u), 5);
+}
+// подарки
+function gift(x, z, w, h, paper, ribbon, start){
+  for (let i = 0; i < 5200; i++){
+    const p = [R()-.5, R()-.5, R()-.5], face = i % 3; p[face] = face == 1 ? .5 : (i % 2 ? .5 : -.5);
+    const band = Math.abs(p[0]) < .08 || Math.abs(p[2]) < .08;
+    add([x + p[0]*w, -2.25 + h/2 + p[1]*h, z + p[2]*w], hsv(band ? ribbon : paper, face == 1 ? 1.15 : face == 0 ? .8 : .95), start + R()*.6, 1.4);
+  }
+  for (let i = 0; i < 500; i++){ const a = R()*TAU, k = Math.sin(a*2)*.2*w; add([x + Math.cos(a)*k, -2.22 + h + Math.abs(Math.sin(a*2))*.09, z + Math.sin(a)*k], ribbon, start + .5, 1.6); }
+}
+gift(-1.05, .75, .55, .42, [190,25,45], [255,200,80], 13);
+gift(-.45, 1.15, .4, .3, [235,220,190], [200,30,50], 13.6);
+gift(.55, 1.1, .46, .36, [30,120,80], [240,240,250], 14.2);
+gift(1.15, .6, .52, .5, [60,70,170], [255,200,80], 14.8);
+gift(.1, -1.2, .6, .45, [160,40,130], [240,230,250], 15);
+// звезда на макушке
+for (let i = 0; i < 4200; i++){
+  const a = R()*TAU, k = ((a*5/TAU) % 1), edge = 1 - .58*(1 - Math.abs(k*2-1)), f = Math.sqrt(R())*(1.42 - edge)*.44;
+  add([Math.sin(a)*f, 1.86 + Math.cos(a)*f, (R()-.5)*.08], [255, 195+R()*60, 60+R()*100], 15 + R()*.8, 1.3, 3);
+}
+// снег и искры
+for (let i = 0; i < 700; i++) add([R()*8-4, R()*6, R()*4-2], [225,235,255], 0, .7 + R()*1.8, 1);
+for (let i = 0; i < 9000; i++){ const a = R()*TAU, r = Math.sqrt(R())*2; add([Math.cos(a)*r, -2.28 + R()*.03, Math.sin(a)*r], hsv([150,170,215], .5 + R()*.5), R()*2, 1.2); }
+
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl', {premultipliedAlpha:false});
+function shader(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+const pr = gl.createProgram();
+gl.attachShader(pr, shader(gl.VERTEX_SHADER, `
+attribute vec3 p, c, s; uniform float t, px, asp; varying vec3 col; varying float kind; varying float ang;
+void main(){
+  kind = s.z;
+  ang = fract(sin(dot(p, vec3(12.9, 78.2, 37.7)))*43758.5)*3.1416;
+  float k = smoothstep(0., 1.6, t - s.x);
+  vec3 q = p; float a = 0.;
+  if (s.z < .5 || s.z > 3.5) {
+    a = t*.35 + (1. - k)*5.;
+    q.xz *= 1. + (1. - k)*1.3;
+    q.y += (1. - k)*sin(p.x*3. + p.z*2.)*.25;
+  } else if (s.z < 1.5) {
+    q.y = 3. - mod(p.y + t*(.45 + fract(p.x*7.)*.4), 6.);
+    q.x += sin(t + p.y*3.)*.25;
+  }
+  vec3 r = vec3(q.x*cos(a) - q.z*sin(a), q.y, q.x*sin(a) + q.z*cos(a));
+  if (s.z < .5 || s.z > 3.5) r.yz = vec2(r.y*.9 - r.z*.43, r.y*.43 + r.z*.9);
+  float zoom = 1. + .18*smoothstep(8., 12., t) - .18*smoothstep(15., 19., t);
+  float w = 7. - r.z, f = min(3., 3.7*asp)*zoom;
+  gl_Position = vec4(r.x*f/asp, (r.y + .15)*f, -r.z*w*.2, w);
+  gl_PointSize = px*s.y*7./w*(s.z > 3.5 && s.z < 4.5 ? .8 + .35*sin(t*4. + s.x*9.) : 1.);
+  col = c;
+  if (k <= 0.) gl_Position = vec4(2., 2., 2., 1.);
+}`));
+gl.attachShader(pr, shader(gl.FRAGMENT_SHADER, `
+precision mediump float; varying vec3 col; varying float kind; varying float ang;
+void main(){
+  vec2 p = gl_PointCoord*2. - 1.; float r = dot(p,p);
+  if (r > 1.) discard;
+  if (kind > .1 && kind < .4) {
+    vec2 q = vec2(p.x*cos(ang) + p.y*sin(ang), -p.x*sin(ang) + p.y*cos(ang));
+    if (abs(q.y) > .2*(1. - abs(q.x))) discard;
+    gl_FragColor = vec4(col*(1.05 - .25*q.x), 1.); return;
+  }
+  if (kind > 4.5) {
+    float l = max(0., dot(vec3(p.x, -p.y, sqrt(1.-r)), normalize(vec3(-.5,.6,.6))));
+    gl_FragColor = vec4(col*(.25 + .8*l) + pow(l, 18.), 1.);
+  } else if (kind > 3.5) gl_FragColor = vec4(mix(col, vec3(1.), max(0., .25-r)*3.), (1.-r)*(1.-r));
+  else gl_FragColor = vec4(col, kind > .5 && kind < 1.5 ? .7*(1.-r) : 1.);
+}`));
+gl.linkProgram(pr); gl.useProgram(pr);
+[['p',P],['c',C],['s',S]].forEach(([name, data]) => {
+  const buf = gl.createBuffer(), loc = gl.getAttribLocation(pr, name);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+});
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+const uni = n => gl.getUniformLocation(pr, n);
+const ut = uni('t'), upx = uni('px'), uasp = uni('asp');
+
+function openChat(){
+  const tg = window.Telegram?.WebApp;
+  if (tg?.initData) tg.openTelegramLink(CHAT);
+  else location.href = CHAT;
+}
+const source = (gift + '\n' + openChat).split('\n');
+const code = document.getElementById('code'), text = document.getElementById('text');
+let t0, sent = false;
+function frame(now){
+  t0 ??= now;
+  const t = (now - t0)/1000;
+  const d = Math.min(devicePixelRatio || 1, 2);
+  const w = cv.clientWidth*d|0, h = cv.clientHeight*d|0;
+  if (cv.width != w || cv.height != h){ cv.width = w; cv.height = h; gl.viewport(0,0,w,h); }
+  gl.uniform1f(ut, t); gl.uniform1f(uasp, w/h); gl.uniform1f(upx, Math.min(w,h)/190);
+  gl.drawArrays(gl.POINTS, 0, S.length/3);
+  const line = Math.floor(t*5);
+  code.textContent = source.slice(Math.max(0, line % source.length - 12), line % source.length + 1).join('\n') + '▌';
+  if (t > TEXT_AT) text.className = 'show';
+  if (t > CHAT_AT && !sent){
+    sent = true;
+    const btn = document.createElement('button');
+    btn.textContent = 'Написать мне'; btn.onclick = openChat;
+    document.body.appendChild(btn);
+    openChat();
+  }
+  requestAnimationFrame(frame);
+}
+// силуэты ёлок на горизонте
+document.getElementById('forest').innerHTML = [0,1].map(row => Array.from({length: 22}, () => {
+  const x = R()*104 - 2, h = 14 + R()*22 + (1-row)*14, b = 78 + row*14, w = 2.5 + h/12;
+  return `<path fill="${row ? '#0a1224' : '#142038'}" d="M${x} ${b-h}L${x+w} ${b}H${x-w}Z"/>`;
+}).join('')).join('') + '<rect y="88" width="100" height="12" fill="#0d1220"/>';
+window.Telegram?.WebApp?.ready();
+window.Telegram?.WebApp?.expand();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

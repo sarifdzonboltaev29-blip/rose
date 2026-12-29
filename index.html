@@ -8,7 +8,7 @@
 <script>
 // ?startapp=ng и ?startapp=love открывают другие версии
 const start = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('tgWebAppStartParam');
-const page = { ng: 'newyear.html', love: 'love.html' }[start];
+const page = { ng: 'newyear.html', love: 'love.html', elka: 'tree.html' }[start];
 if (page) location.replace(page + location.search + location.hash);
 </script>
 <style>
