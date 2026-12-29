@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Цветок любви</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{display:flex;flex-direction:column}
+canvas{flex:1;min-height:0;width:100%}
+h1{margin:6px 12px;text-align:center;color:#ff5c7a;font:bold 17px/1.3 system-ui,sans-serif}
+#code{height:21%;overflow:hidden;background:#17171a;color:#8fe35a;font:10px/15px ui-monospace,monospace;white-space:pre;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+#final{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;color:#fff;font:bold 36px/1.5 Georgia,serif;text-shadow:0 0 8px #000,0 0 22px #ff2d55,0 0 40px #ff2d55;opacity:0;transform:scale(.3);transition:1.6s}
+#final small{display:block;font-size:17px;padding:0 16px}
+#final.show{opacity:1;transform:none}
+button{position:fixed;top:10px;right:10px;padding:10px 16px;border:0;border-radius:20px;background:#c4122f;color:#fff;font:14px sans-serif}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<h1>Цветок для Ширинмох<br>из «Я тебя люблю»</h1>
+<div id="code"></div>
+<div id="final"></div>
+<script>
+const CHAT = 'https://t.me/sheriffvbd', CHAT_AT = 38;
+const FINAL = ['Ширинмох ❤', 'Ты — мой самый красивый цветок'];
+const LOVE = [['Russian','Я тебя люблю'],['Uzbek','Seni sevaman'],['Tajik','Туро дӯст медорам'],['English','I love you'],
+['French','Je t’aime'],['Spanish','Te amo'],['Italian','Ti amo'],['German','Ich liebe dich'],['Portuguese','Eu te amo'],
+['Turkish','Seni seviyorum'],['Kazakh','Мен сені сүйемін'],['Kyrgyz','Мен сени сүйөм'],['Azerbaijani','Mən səni sevirəm'],
+['Ukrainian','Я тебе кохаю'],['Polish','Kocham cię'],['Dutch','Ik hou van jou'],['Swedish','Jag älskar dig'],['Greek','Σ’ αγαπώ'],
+['Armenian','Ես քեզ սիրում եմ'],['Georgian','მიყვარხარ'],['Arabic','أحبك'],['Persian','دوستت دارم'],['Hebrew','אני אוהב אותך'],
+['Hindi','मैं तुमसे प्यार करता हूँ'],['Bengali','আমি তোমাকে ভালোবাসি'],['Thai','ฉันรักคุณ'],['Vietnamese','Anh yêu em'],
+['Japanese','愛してる'],['Korean','사랑해'],['Chinese','我爱你'],['Indonesian','Aku cinta kamu'],['Swahili','Nakupenda']];
+document.getElementById('code').textContent = LOVE.map(([l,t]) => `{ lang: "${l}", text: "${t}" },`).join('\n');
+
+// готовим картинки слов один раз, чтобы не тормозило
+function sprite(word, color){
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  x.font = '32px serif'; c.width = x.measureText(word).width + 8; c.height = 46;
+  x.font = '32px serif'; x.fillStyle = color; x.textBaseline = 'middle'; x.fillText(word, 4, 23);
+  return c;
+}
+const PINK = ['#7a2440','#a83a5c','#cf5479','#ea7f9d','#ffb3c6'], GREEN = ['#1f5c46','#3d8a68','#6fb594'];
+const cache = {};
+const img = (i, col) => cache[i+col] ??= sprite(LOVE[i][1], col);
+
+const R = Math.random, TAU = Math.PI*2, items = [];
+function add(data){
+  items.push({...data, w: items.length % LOVE.length, fx: R()*8-4, fy: R()*6-2, fz: R()*4-2, delay: R()*3});
+}
+// лепестки: 5 слоёв
+[[3,.55,1.35],[4,.7,1.2],[5,.85,.95],[6,1,.65],[7,1.1,.35]].forEach(([n,len,open], layer) => {
+  for (let i = 0; i < n; i++) for (let k = 0; k < 75; k++)
+    add({petal: true, len, open, phi: TAU*i/n + layer*.7, u: Math.sqrt(R()), v: R()*2-1,
+         col: 0, size: .038 + R()*.02});
+});
+items.forEach(p => { const e = Math.abs(p.v) > .8 || p.u > .9; p.col = PINK[e ? 4 : p.u < .4 ? 0 : p.u < .65 ? 1 : 2]; });
+// стебель и листья
+for (let k = 0; k < 220; k++){
+  const s = R();
+  add({x: Math.sin(s*3)*.08 + (R()-.5)*.06, y: -s*2.4, z: (R()-.5)*.06, col: GREEN[1+(R()*2|0)], size: .022});
+}
+[[-1, -1.1], [1, -1.7]].forEach(([side, y]) => {
+  for (let k = 0; k < 160; k++){
+    const s = R(), w = (R()*2-1)*.22*Math.sin(Math.PI*s);
+    add({x: side*s*.8, y: y + s*.3 + w*.5, z: w, col: GREEN[1 + (R()*2|0)], size: .034});
+  }
+});
+
+document.getElementById('final').innerHTML = FINAL[0] + '<small>' + FINAL[1] + '</small>';
+// место каждого слова в финальном сердце
+items.forEach((p, i) => {
+  const a = R()*TAU, f = i % 3 ? .9 + R()*.1 : Math.sqrt(R());
+  p.hx = f*Math.sin(a)**3*1.35;
+  p.hy = f*(13*Math.cos(a) - 5*Math.cos(2*a) - 2*Math.cos(3*a) - Math.cos(4*a))/13*1.25 - .2;
+  p.hz = (R()-.5)*.35;
+});
+// искры и падающие лепестки
+const dust = Array.from({length: 160}, (_, i) => ({x: R(), y: R(), s: .4 + R(), v: .02 + R()*.06, petal: i % 3 == 0}));
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const ease = x => { x = Math.max(0, Math.min(1, x)); return x*x*(3-2*x); };
+function target(p, bloom){
+  if (!p.petal) return [p.x, p.y, p.z];
+  const a = 1.5 + (p.open - 1.5)*bloom, c = a + .5*p.u*p.u;
+  const w = p.v*p.len*.55*Math.sin(Math.PI*(.08 + p.u*.86))**.7;
+  const r = p.u*p.len*Math.cos(c) + .1*Math.sin(Math.PI*p.u)*(1-bloom);
+  const h = p.u*p.len*Math.sin(a) + p.v*p.v*p.len*.2;
+  return [Math.cos(p.phi)*r - Math.sin(p.phi)*w, h, Math.sin(p.phi)*r + Math.cos(p.phi)*w];
+}
+function openChat(){
+  const tg = window.Telegram?.WebApp;
+  if (tg?.initData) tg.openTelegramLink(CHAT); else location.href = CHAT;
+}
+let t0, sent = false;
+function frame(now){
+  t0 ??= now;
+  const t = (now - t0)/1000;
+  const d = Math.min(devicePixelRatio || 1, 2);
+  const W = cv.clientWidth*d|0, H = cv.clientHeight*d|0;
+  if (cv.width != W || cv.height != H){ cv.width = W; cv.height = H; }
+  ctx.clearRect(0, 0, W, H);
+  const heart = ease((t-29)/4);
+  for (const q of dust){
+    const x = (q.x + Math.sin(t + q.y*9)*.02)*W, y = ((q.y + t*q.v) % 1)*H;
+    ctx.globalAlpha = q.petal ? .8*ease((t-13)/3) : .35 + .35*Math.sin(t*3 + q.x*40);
+    ctx.fillStyle = q.petal ? '#e8537a' : '#ffd9e4';
+    ctx.beginPath();
+    ctx.ellipse(x, y, q.s*(q.petal ? 5 : 1.3)*d, q.s*(q.petal ? 3 : 1.3)*d, t*q.v*40 + q.x*9, 0, TAU);
+    ctx.fill();
+  }
+  const bloom = ease((t-9)/5), near = ease((t-19)/3) - ease((t-24)/4);
+  const yaw = t*.3*(1-heart) + TAU*heart, pitch = .25 + .45*bloom - .4*ease((t-25)/4);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch*(1-heart)), sp = Math.sin(pitch*(1-heart));
+  const zoom = Math.min(W*.36, H*.27) * (1 + near*3.2);
+  const lookY = (-.6 + .95*near)*(1-heart) - .2*heart;
+  const list = [];
+  for (const p of items){
+    const k = ease((t - p.delay)/4.5);
+    const g = target(p, bloom);
+    let x = p.fx + (g[0]-p.fx)*k, y = p.fy + (g[1]-p.fy)*k, z = p.fz + (g[2]-p.fz)*k;
+    // слова разлетаются вихрем и собираются в сердце
+    const burst = Math.sin(Math.PI*heart), beat = 1 + .04*Math.max(0, Math.sin(t*5))*heart;
+    x += (p.hx*beat - x)*heart + Math.cos(p.delay*7)*burst*1.2;
+    y += (p.hy*beat - y)*heart + Math.sin(p.delay*9)*burst*.8;
+    z += (p.hz - z)*heart;
+    const rx = x*cy - z*sy, rz = x*sy + z*cy, ry = y - lookY;
+    const vy = ry*cp - rz*sp, vz = ry*sp + rz*cp;
+    const depth = 6 - vz;
+    if (depth < 1) continue;
+    const s = zoom*6/depth;
+    list.push({p, x: W/2 + rx*s, y: H*.5 - vy*s, z: vz, s});
+  }
+  list.sort((a,b) => a.z - b.z);
+  for (const {p, x, y, z, s} of list){
+    const im = img(p.w, p.col), h = p.size*s*1.5, w = h*im.width/im.height;
+    if (x + w < 0 || x - w > W || y + h < 0 || y - h > H) continue;
+    ctx.globalAlpha = Math.max(.4, Math.min(1, .75 + z*.3)) * Math.min(1, .3 + t/3);
+    ctx.drawImage(im, x - w/2, y - h/2, w, h);
+  }
+  if (t > 33) document.getElementById('final').className = 'show';
+  if (t > CHAT_AT && !sent){
+    sent = true;
+    const btn = document.createElement('button');
+    btn.textContent = 'Написать мне'; btn.onclick = openChat;
+    document.body.appendChild(btn);
+    openChat();
+  }
+  requestAnimationFrame(frame);
+}
+window.Telegram?.WebApp?.ready();
+window.Telegram?.WebApp?.expand();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
