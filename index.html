@@ -6,9 +6,10 @@
 <title>Для тебя</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
-// ссылка с ?startapp=ng открывает новогоднюю версию
-if ((window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('tgWebAppStartParam')) === 'ng')
-  location.replace('newyear.html' + location.search + location.hash);
+// ?startapp=ng и ?startapp=love открывают другие версии
+const start = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('tgWebAppStartParam');
+const page = { ng: 'newyear.html', love: 'love.html' }[start];
+if (page) location.replace(page + location.search + location.hash);
 </script>
 <style>
 html,body{margin:0;height:100%;background:#000;color:#ddd;font-family:ui-monospace,Menlo,Consolas,monospace}
